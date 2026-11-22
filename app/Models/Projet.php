@@ -3,8 +3,11 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 class Projet extends Model
 {
@@ -30,6 +33,34 @@ class Projet extends Model
     public function taches(): HasMany
     {
         return $this->hasMany(Tache::class);
+    }
+
+    public function scopeAvecCompteurs(Builder $query): Builder
+    {
+        return $query->withCount([
+            'taches as taches_actives_count' => fn ($q) => $q->where('statut', '!=', 'annulé'),
+            'taches as taches_en_cours_count' => fn ($q) => $q->where('statut', 'en cours'),
+            'taches as taches_terminees_count' => fn ($q) => $q->where('statut', 'terminé'),
+            'taches as taches_annulees_count' => fn ($q) => $q->where('statut', 'annulé'),
+            'taches as taches_en_retard_count' => fn ($q) => $q
+                ->where('statut', 'en cours')
+                ->whereDate('date_echeance', '<', today()),
+            'membresActifs as membres_count',
+        ]);
+    }
+
+    public static function chefsNoms(Collection $projetIds): Collection
+    {
+        return DB::table('personnel_projet')
+            ->join('personnels', 'personnels.id', '=', 'personnel_projet.personnel_id')
+            ->join('fonctions', 'fonctions.id', '=', 'personnel_projet.fonction_id')
+            ->whereIn('personnel_projet.projet_id', $projetIds)
+            ->where('fonctions.libelle', Fonction::CHEF_DE_PROJET)
+            ->whereNull('personnel_projet.date_retrait')
+            ->orderBy('personnels.nom')
+            ->get(['personnel_projet.projet_id', 'personnels.prenom', 'personnels.nom'])
+            ->groupBy('projet_id')
+            ->map(fn ($chefs) => $chefs->map(fn ($chef) => $chef->prenom.' '.$chef->nom)->values());
     }
 
     public function messages(): HasMany

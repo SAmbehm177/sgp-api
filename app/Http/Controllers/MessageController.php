@@ -76,6 +76,79 @@ class MessageController extends Controller
         ];
     }
 
+    // Flux temps quasi réel : garde une longue connexion ouverte et notifie les changements.
+    public function stream(Request $request, Projet $projet)
+    {
+        Gate::authorize('voir', $projet);
+
+        $request->validate([
+            'apres_id' => ['nullable', 'integer', 'min:0'],
+            'apres_suppression_id' => ['nullable', 'integer', 'min:0'],
+        ]);
+
+        $apresId = $request->integer('apres_id');
+        $apresSuppressionId = $request->integer('apres_suppression_id');
+
+        return response()->stream(function () use ($projet, &$apresId, &$apresSuppressionId): void {
+            if (function_exists('apache_setenv')) {
+                apache_setenv('no-gzip', '1');
+            }
+            @ini_set('output_buffering', '0');
+            @ini_set('zlib.output_compression', '0');
+
+            echo "retry: 1000\n\n";
+            if (ob_get_level() > 0) ob_flush();
+            flush();
+
+            $fin = microtime(true) + 25;
+
+            while (microtime(true) < $fin && ! connection_aborted()) {
+                $messages = $projet->messages()
+                    ->with([...self::AUTEUR, ...self::DESTINATAIRE])
+                    ->where('id', '>', $apresId)
+                    ->orderBy('id')
+                    ->get();
+
+                $suppressions = DB::table('message_suppressions')
+                    ->where('projet_id', $projet->id)
+                    ->where('id', '>', $apresSuppressionId)
+                    ->orderBy('id')
+                    ->get(['id', 'message_id']);
+
+                if ($messages->isNotEmpty() || $suppressions->isNotEmpty()) {
+                    foreach ($messages as $message) {
+                        $apresId = max($apresId, (int) $message->id);
+                    }
+                    foreach ($suppressions as $suppression) {
+                        $apresSuppressionId = max($apresSuppressionId, (int) $suppression->id);
+                    }
+
+                    $payload = json_encode([
+                        'data' => $messages,
+                        'a_plus_ancien' => false,
+                        'suppressions' => $suppressions,
+                        'dernier_id_suppression' => $apresSuppressionId,
+                    ], JSON_UNESCAPED_UNICODE);
+
+                    echo "event: messages\n";
+                    echo 'data: '.$payload."\n\n";
+                    if (ob_get_level() > 0) ob_flush();
+                    flush();
+                }
+
+                if (microtime(true) >= $fin) {
+                    break;
+                }
+
+                sleep(1);
+            }
+        }, 200, [
+            'Content-Type' => 'text/event-stream',
+            'Cache-Control' => 'no-cache, no-transform',
+            'X-Accel-Buffering' => 'no',
+        ]);
+    }
+
     // POST /projets/{projet}/messages : tout membre actif du projet (et l'admin) peut écrire
     public function store(Request $request, Projet $projet)
     {

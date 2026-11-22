@@ -228,6 +228,46 @@ class ProjectManagementApiTest extends TestCase
         Notification::assertSentTo($ancienChef->user, MembreRetire::class);
     }
 
+    public function test_admin_can_transfer_project_lead_and_keep_previous_lead_as_a_member(): void
+    {
+        Notification::fake();
+
+        $admin = User::factory()->create(['role' => 'admin', 'statut' => 'actif']);
+        $ancienChef = $this->createPersonnel(User::factory()->create(['statut' => 'actif']));
+        $nouveauChef = $this->createPersonnel(User::factory()->create(['statut' => 'actif']));
+        $projet = $this->createProjet();
+        $fonctionChef = Fonction::create(['libelle' => Fonction::CHEF_DE_PROJET]);
+        $fonctionMembre = Fonction::create(['libelle' => Fonction::MEMBRE]);
+        $fonctionExpert = Fonction::create(['libelle' => 'Expert technique']);
+        $projet->membres()->attach($ancienChef->id, ['fonction_id' => $fonctionChef->id]);
+        $projet->membres()->attach($nouveauChef->id, ['fonction_id' => $fonctionMembre->id]);
+        $this->createTache($projet, $ancienChef, '2030-05-20');
+
+        Sanctum::actingAs($admin);
+
+        $this->postJson('/api/projets/'.$projet->id.'/transfert-chef', [
+            'ancien_chef_id' => $ancienChef->id,
+            'nouveau_chef_id' => $nouveauChef->id,
+            'retirer_ancien_chef' => false,
+            'fonction_ancien_chef_id' => $fonctionExpert->id,
+        ])->assertOk()
+            ->assertJsonPath('message', 'Le rôle de chef a été transféré et l’ancien chef reste membre du projet.');
+
+        $this->assertDatabaseHas('personnel_projet', [
+            'projet_id' => $projet->id,
+            'personnel_id' => $ancienChef->id,
+            'fonction_id' => $fonctionExpert->id,
+            'date_retrait' => null,
+        ]);
+        $this->assertDatabaseHas('personnel_projet', [
+            'projet_id' => $projet->id,
+            'personnel_id' => $nouveauChef->id,
+            'fonction_id' => $fonctionChef->id,
+            'date_retrait' => null,
+        ]);
+        Notification::assertNotSentTo($ancienChef->user, MembreRetire::class);
+    }
+
     public function test_admin_can_change_an_active_members_function_without_removing_them(): void
     {
         $admin = User::factory()->create(['role' => 'admin', 'statut' => 'actif']);

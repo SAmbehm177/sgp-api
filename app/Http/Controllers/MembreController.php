@@ -172,9 +172,22 @@ class MembreController extends Controller
         $data = $request->validate([
             'ancien_chef_id' => ['required', 'integer', 'different:nouveau_chef_id', 'exists:personnels,id'],
             'nouveau_chef_id' => ['required', 'integer', 'exists:personnels,id'],
+            'retirer_ancien_chef' => ['sometimes', 'boolean'],
+            'fonction_ancien_chef_id' => ['required_if:retirer_ancien_chef,false', 'nullable', 'integer', 'exists:fonctions,id'],
         ]);
 
-        $resultat = DB::transaction(function () use ($projet, $data): array {
+        $retirerAncienChef = $data['retirer_ancien_chef'] ?? true;
+        $fonctionAncienChef = isset($data['fonction_ancien_chef_id'])
+            ? Fonction::findOrFail($data['fonction_ancien_chef_id'])
+            : null;
+
+        if (! $retirerAncienChef && $fonctionAncienChef?->libelle === Fonction::CHEF_DE_PROJET) {
+            return response()->json([
+                'message' => 'L’ancien chef doit recevoir une fonction autre que « Chef de projet ».',
+            ], 422);
+        }
+
+        $resultat = DB::transaction(function () use ($projet, $data, $retirerAncienChef, $fonctionAncienChef): array {
             $projet = Projet::whereKey($projet->id)->lockForUpdate()->firstOrFail();
             $fonctionChef = Fonction::where('libelle', Fonction::CHEF_DE_PROJET)->first();
 
@@ -198,7 +211,7 @@ class MembreController extends Controller
                 return ['status' => 422, 'message' => 'Le nouveau chef doit être un membre actif de ce projet.'];
             }
 
-            $tachesOuvertes = Tache::where('projet_id', $projet->id)
+            $tachesOuvertes = $retirerAncienChef && Tache::where('projet_id', $projet->id)
                 ->where('responsable_id', $data['ancien_chef_id'])
                 ->where('statut', 'en cours')
                 ->exists();
@@ -213,15 +226,28 @@ class MembreController extends Controller
             $projet->membres()->updateExistingPivot($data['nouveau_chef_id'], [
                 'fonction_id' => $fonctionChef->id,
             ]);
+
+            if ($retirerAncienChef) {
+                $projet->membres()->updateExistingPivot($data['ancien_chef_id'], [
+                    'date_retrait' => now()->toDateString(),
+                ]);
+
+                return ['ancien_chef_id' => $data['ancien_chef_id']];
+            }
+
             $projet->membres()->updateExistingPivot($data['ancien_chef_id'], [
-                'date_retrait' => now()->toDateString(),
+                'fonction_id' => $fonctionAncienChef->id,
             ]);
 
-            return ['ancien_chef_id' => $data['ancien_chef_id']];
+            return [];
         });
 
         if (isset($resultat['status'])) {
             return response()->json(['message' => $resultat['message']], $resultat['status']);
+        }
+
+        if (! $retirerAncienChef) {
+            return response()->json(['message' => 'Le rôle de chef a été transféré et l’ancien chef reste membre du projet.']);
         }
 
         $ancienChef = Personnel::with('user')->findOrFail($resultat['ancien_chef_id']);

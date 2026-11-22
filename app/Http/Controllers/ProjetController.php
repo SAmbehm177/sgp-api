@@ -15,18 +15,7 @@ class ProjetController extends Controller
 public function index(Request $request)
 {
     $user = $request->user();
-    $query = Projet::query()
-        ->withCount([
-            'taches as taches_actives_count' => fn ($q) => $q->where('statut', '!=', 'annulé'),
-            'taches as taches_en_cours_count' => fn ($q) => $q->where('statut', 'en cours'),
-            'taches as taches_terminees_count' => fn ($q) => $q->where('statut', 'terminé'),
-            'taches as taches_annulees_count' => fn ($q) => $q->where('statut', 'annulé'),
-            'taches as taches_en_retard_count' => fn ($q) => $q
-                ->where('statut', 'en cours')
-                ->whereDate('date_echeance', '<', today()),
-            'membresActifs as membres_count',
-        ])
-        ->latest();
+    $query = Projet::query()->avecCompteurs()->latest();
 
     if (! $user->estAdmin()) {
         $personnelId = $user->personnel?->id;
@@ -40,20 +29,12 @@ public function index(Request $request)
     $page = $query->paginate(15);
 
     // Noms des chefs de projet des projets de la page (une seule requête)
-    $chefs = DB::table('personnel_projet')
-        ->join('personnels', 'personnels.id', '=', 'personnel_projet.personnel_id')
-        ->join('fonctions', 'fonctions.id', '=', 'personnel_projet.fonction_id')
-        ->whereIn('personnel_projet.projet_id', $page->getCollection()->pluck('id'))
-        ->where('fonctions.libelle', Fonction::CHEF_DE_PROJET)
-        ->whereNull('personnel_projet.date_retrait')
-        ->orderBy('personnels.nom')
-        ->get(['personnel_projet.projet_id', 'personnels.prenom', 'personnels.nom'])
-        ->groupBy('projet_id');
+    $chefs = Projet::chefsNoms($page->getCollection()->pluck('id'));
 
     $page->getCollection()->transform(function (Projet $projet) use ($chefs) {
         $projet->setAttribute(
             'chefs_noms',
-            ($chefs[$projet->id] ?? collect())->map(fn ($c) => $c->prenom.' '.$c->nom)->values()
+            $chefs[$projet->id] ?? collect()
         );
 
         return $projet;

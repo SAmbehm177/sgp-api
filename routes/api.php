@@ -7,6 +7,7 @@ use App\Http\Controllers\MessageController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PersonnelController;
 use App\Http\Controllers\ProjetController;
+use App\Http\Controllers\TableauDeBordController;
 use App\Http\Controllers\TacheController;
 use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Route;
@@ -19,6 +20,8 @@ Route::middleware(['auth:sanctum', 'can:active'])->group(function () {
     Route::put('/password', [AuthController::class, 'changerMotDePasse'])->middleware('throttle:5,1');
 
     Route::middleware('can:mdp-a-jour')->group(function () {
+        Route::get('/dashboard', [TableauDeBordController::class, 'index']);
+
         Route::apiResource('projets.taches', TacheController::class)
             ->shallow()
             ->parameters(['taches' => 'tache']);
@@ -35,6 +38,7 @@ Route::middleware(['auth:sanctum', 'can:active'])->group(function () {
         Route::delete('projets/{projet}/membres/{personnel}', [MembreController::class, 'retirer']);
 
         Route::get('projets/{projet}/messages', [MessageController::class, 'index']);
+        Route::get('projets/{projet}/messages/stream', [MessageController::class, 'stream']);
         Route::post('projets/{projet}/messages', [MessageController::class, 'store'])->middleware('throttle:30,1');
         Route::delete('messages/{message}', [MessageController::class, 'destroy']);
 
