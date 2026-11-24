@@ -9,6 +9,7 @@ use App\Models\Projet;
 use App\Models\Tache;
 use App\Models\User;
 use App\Notifications\MembreRetire;
+use App\Notifications\ProjetTermine;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
@@ -171,6 +172,53 @@ class ProjectManagementApiTest extends TestCase
         $this->postJson('/api/projets/'.$projet->id.'/taches', $data)
             ->assertCreated()
             ->assertJsonPath('titre', 'Nouvelle tâche');
+    }
+
+    public function test_project_completion_notifies_only_active_administrators(): void
+    {
+        Notification::fake();
+
+        $adminActif = User::factory()->create(['role' => 'admin', 'statut' => 'actif']);
+        $adminInactif = User::factory()->create(['role' => 'admin', 'statut' => 'inactif']);
+        $membre = User::factory()->create(['role' => 'user', 'statut' => 'actif']);
+        $projet = $this->createProjet();
+
+        Sanctum::actingAs($adminActif);
+
+        $this->patchJson('/api/projets/'.$projet->id, [
+            'titre' => $projet->titre,
+            'date_debut' => '2026-01-01',
+            'date_fin' => '2030-12-31',
+            'statut' => 'terminé',
+        ])->assertOk();
+
+        Notification::assertSentTo($adminActif, ProjetTermine::class);
+        Notification::assertNotSentTo($adminInactif, ProjetTermine::class);
+        Notification::assertNotSentTo($membre, ProjetTermine::class);
+    }
+
+    public function test_project_completion_notification_is_sent_once_per_transition(): void
+    {
+        Notification::fake();
+
+        $admin = User::factory()->create(['role' => 'admin', 'statut' => 'actif']);
+        $personnel = $this->createPersonnel($admin);
+        $projet = $this->createProjet();
+        $fonctionChef = Fonction::create(['libelle' => Fonction::CHEF_DE_PROJET]);
+        $projet->membres()->attach($personnel->id, ['fonction_id' => $fonctionChef->id]);
+        $tache = $this->createTache($projet, $personnel, '2030-05-20');
+
+        Sanctum::actingAs($admin);
+
+        $this->patchJson('/api/taches/'.$tache->id.'/status', ['statut' => 'terminé'])
+            ->assertOk();
+
+        Notification::assertSentTo($admin, ProjetTermine::class);
+
+        $projet->update(['statut' => 'en cours']);
+        $projet->update(['statut' => 'terminé']);
+
+        Notification::assertSentToTimes($admin, ProjetTermine::class, 2);
     }
 
     public function test_task_cannot_be_reopened_in_a_cancelled_project(): void
