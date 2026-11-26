@@ -92,7 +92,7 @@ return [
     ],
 
     'seed_demo' => [
-        'password' => env('SGP_DEMO_PASSWORD') ?: (env('APP_ENV') === 'local' ? 'Demo123!' : null),
+        'password' => env('SGP_DEMO_PASSWORD') ?: (env('APP_ENV') === 'local' ? 'Sgp2026!' : null),
     ],
 
     /*

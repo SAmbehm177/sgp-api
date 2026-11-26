@@ -14,38 +14,38 @@ use Illuminate\Support\Str;
 class DemoDataSeeder extends Seeder
 {
     private const PERSONNELS = [
-        ['Ariel', 'Traore', 'Responsable produit'],
-        ['Camille', 'Yaba', 'Développeur'],
-        ['Yohana', 'Waga', 'Designer UX/UI'],
-        ['Melvine', 'Kouamé', 'Développeur'],
-        ['Kouadio', 'N’Guessan', 'Analyste métier'],
-        ['Aïcha', 'Koné', 'Développeur'],
-        ['Mariam', 'Diabaté', 'Responsable qualité'],
-        ['Koffi', 'Kouassi', 'Administrateur système'],
-        ['Aya', 'Bamba', 'Développeuse'],
-        ['Serge', 'Yao', 'Chef de projet'],
-        ['Nadia', 'Fofana', 'Designer UX/UI'],
-        ['Adama', 'Touré', 'Développeur'],
-        ['Aminata', 'Ouattara', 'Analyste métier'],
-        ['Jean-Marc', 'Koffi', 'Responsable qualité'],
-        ['Grâce', 'Aka', 'Développeuse'],
-        ['Franck', 'Dago', 'Administrateur système'],
-        ['Sandrine', 'Gnahoré', 'Développeuse'],
-        ['Ismaël', 'Coulibaly', 'Chef de projet'],
+        ['Ariel', 'Traore', 'Responsable produit', 'ariel.traore@sgp.ci'],
+        ['Camille', 'Yao', 'Développeuse', 'camille.yao@sgp.ci'],
+        ['Yohana', 'Waga', 'Designer UX/UI', 'yohana.waga@sgp.ci'],
+        ['Melvine', 'Kouamé', 'Développeuse', 'melvine.kouame@sgp.ci'],
+        ['Kouadio', 'N’Guessan', 'Analyste métier', 'kouadio.nguessan@sgp.ci'],
+        ['Aïcha', 'Koné', 'Développeuse backend', 'aicha.kone@sgp.ci'],
+        ['Mariam', 'Diabaté', 'Responsable qualité', 'mariam.diabate@sgp.ci'],
+        ['Koffi', 'Kouassi', 'Administrateur système', 'koffi.kouassi@sgp.ci'],
+        ['Aya', 'Bamba', 'Développeuse frontend', 'aya.bamba@sgp.ci'],
+        ['Serge', 'Yao', 'Chef de projet', 'serge.yao@sgp.ci'],
+        ['Nadia', 'Fofana', 'Designer UX/UI', 'nadia.fofana@sgp.ci'],
+        ['Adama', 'Touré', 'Développeur mobile', 'adama.toure@sgp.ci'],
+        ['Aminata', 'Ouattara', 'Analyste de données', 'aminata.ouattara@sgp.ci'],
+        ['Jean-Marc', 'Koffi', 'Testeur logiciel', 'jeanmarc.koffi@sgp.ci'],
+        ['Grâce', 'Aka', 'Développeuse full-stack', 'grace.aka@sgp.ci'],
+        ['Franck', 'Dago', 'Expert DevOps', 'franck.dago@sgp.ci'],
+        ['Sandrine', 'Gnahoré', 'Consultante fonctionnelle', 'sandrine.gnahore@sgp.ci'],
+        ['Ismaël', 'Coulibaly', 'Chef de projet', 'ismael.coulibaly@sgp.ci'],
     ];
 
     private const PROJETS = [
-        ['Portail citoyen', 'Refonte des démarches en ligne et simplification du parcours des usagers.', 'en cours'],
-        ['Application mobile', 'Conception d’une application mobile accessible pour les équipes de terrain.', 'en cours'],
-        ['Observatoire des données', 'Centralisation et visualisation des indicateurs de service.', 'en cours'],
-        ['Modernisation du SI', 'Mise à niveau des services et rationalisation des échanges inter-applicatifs.', 'en cours'],
-        ['Espace partenaires', 'Création d’un espace sécurisé de partage avec les partenaires.', 'en cours'],
-        ['Gestion documentaire', 'Classement, recherche et archivage des documents opérationnels.', 'terminé'],
-        ['Centre de support', 'Mise en place d’un portail de demandes et de suivi des incidents.', 'terminé'],
-        ['Migration des données', 'Préparation et transfert des données vers la nouvelle plateforme.', 'en cours'],
-        ['Outil de planification', 'Planification des interventions et suivi des disponibilités.', 'annulé'],
-        ['Tableau de pilotage', 'Indicateurs consolidés pour le suivi des activités et des objectifs.', 'en cours'],
-        ['Suivi des équipements', 'Organisation du suivi des équipements et de leur maintenance.', 'en cours', true],
+        ['Portail des services citoyens', 'Refonte du guichet numérique pour faciliter les demandes, attestations et paiements en ligne.', 'en cours'],
+        ['Application mobilité terrain', 'Application mobile hors ligne pour les équipes chargées des contrôles et interventions sur le terrain.', 'en cours'],
+        ['Observatoire des indicateurs', 'Centralisation des données opérationnelles et création de tableaux de bord décisionnels.', 'en cours'],
+        ['Modernisation du système d’information', 'Mise à niveau des applications métier et sécurisation des échanges inter-applicatifs.', 'en cours'],
+        ['Extranet partenaires', 'Plateforme collaborative pour l’échange sécurisé de dossiers avec les organismes partenaires.', 'en cours'],
+        ['Gestion électronique des documents', 'Dématérialisation des dossiers administratifs, avec classement, recherche et archivage.', 'terminé'],
+        ['Plateforme d’assistance', 'Portail multicanal de prise en charge des demandes et suivi des incidents utilisateurs.', 'terminé'],
+        ['Migration du patrimoine documentaire', 'Qualification, transformation et transfert des données vers la nouvelle plateforme documentaire.', 'en cours'],
+        ['Planification des interventions', 'Optimisation de l’affectation des équipes techniques et du suivi des interventions.', 'annulé'],
+        ['Tableau de pilotage directeur', 'Consolidation mensuelle des indicateurs financiers, opérationnels et qualité.', 'en cours'],
+        ['Gestion du parc technique', 'Suivi du cycle de vie des équipements, des maintenances préventives et des pannes.', 'en cours', true],
     ];
 
     private const TACHES = [
@@ -60,10 +60,10 @@ class DemoDataSeeder extends Seeder
     ];
 
     private const MESSAGES = [
-        'Le point d’avancement est prêt. Les éléments réalisés et les prochaines étapes sont dans le suivi du projet.',
-        'Merci pour les retours sur cette itération. Je les ajoute à la liste des actions à traiter.',
-        'La prochaine revue permettra de valider les parcours et de confirmer les priorités.',
-        'Pensez à mettre à jour vos tâches avant notre point d’équipe de cette semaine.',
+        'Le compte rendu du dernier atelier est disponible dans le dossier partagé. Merci de confirmer les points ouverts d’ici vendredi.',
+        'Les critères d’acceptation ont été validés pour cette livraison. Le lot suivant pourra démarrer après la revue qualité.',
+        'La démonstration est prévue jeudi matin. Les scénarios prioritaires sont ajoutés au plan de validation.',
+        'Les tâches en cours ont été mises à jour. Nous ferons le point sur les risques, les dépendances et les échéances.',
     ];
 
     public function run(): void
@@ -99,9 +99,8 @@ class DemoDataSeeder extends Seeder
     {
         $personnels = [];
 
-        foreach (self::PERSONNELS as $index => [$prenom, $nom, $poste]) {
+        foreach (self::PERSONNELS as $index => [$prenom, $nom, $poste, $email]) {
             $numero = $index + 1;
-            $email = sprintf('demo.membre%02d@example.test', $numero);
             $user = User::firstOrNew(['email' => $email]);
             $demoPassword = config('app.seed_demo.password');
 
@@ -126,7 +125,7 @@ class DemoDataSeeder extends Seeder
                 [
                     'nom' => $nom,
                     'prenom' => $prenom,
-                    'matricule' => sprintf('DEMO-%04d', $numero),
+                    'matricule' => sprintf('MAT-%05d', $numero),
                     'poste' => $poste,
                 ]
             );
@@ -172,8 +171,7 @@ class DemoDataSeeder extends Seeder
         $debut,
         string $statutProjet,
         bool $sansRetard = false
-    ): void
-    {
+    ): void {
         $statuts = match ($statutProjet) {
             'terminé' => array_fill(0, count(self::TACHES), 'terminé'),
             'annulé' => ['terminé', 'terminé', 'annulé', 'annulé', 'annulé', 'annulé', 'annulé', 'annulé'],
