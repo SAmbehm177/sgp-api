@@ -38,7 +38,6 @@ Route::middleware(['auth:sanctum', 'can:active'])->group(function () {
         Route::delete('projets/{projet}/membres/{personnel}', [MembreController::class, 'retirer']);
 
         Route::get('projets/{projet}/messages', [MessageController::class, 'index']);
-        Route::get('projets/{projet}/messages/stream', [MessageController::class, 'stream']);
         Route::post('projets/{projet}/messages', [MessageController::class, 'store'])->middleware('throttle:30,1');
         Route::delete('messages/{message}', [MessageController::class, 'destroy']);
 

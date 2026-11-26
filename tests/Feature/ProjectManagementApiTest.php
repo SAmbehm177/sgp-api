@@ -9,6 +9,7 @@ use App\Models\Projet;
 use App\Models\Tache;
 use App\Models\User;
 use App\Notifications\MembreRetire;
+use App\Notifications\NouveauMessage;
 use App\Notifications\ProjetTermine;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -174,16 +175,17 @@ class ProjectManagementApiTest extends TestCase
             ->assertJsonPath('titre', 'Nouvelle tâche');
     }
 
-    public function test_project_completion_notifies_only_active_administrators(): void
+    public function test_project_completion_notifies_other_active_administrators(): void
     {
         Notification::fake();
 
-        $adminActif = User::factory()->create(['role' => 'admin', 'statut' => 'actif']);
+        $adminInitiateur = User::factory()->create(['role' => 'admin', 'statut' => 'actif']);
+        $autreAdminActif = User::factory()->create(['role' => 'admin', 'statut' => 'actif']);
         $adminInactif = User::factory()->create(['role' => 'admin', 'statut' => 'inactif']);
         $membre = User::factory()->create(['role' => 'user', 'statut' => 'actif']);
         $projet = $this->createProjet();
 
-        Sanctum::actingAs($adminActif);
+        Sanctum::actingAs($adminInitiateur);
 
         $this->patchJson('/api/projets/'.$projet->id, [
             'titre' => $projet->titre,
@@ -192,7 +194,8 @@ class ProjectManagementApiTest extends TestCase
             'statut' => 'terminé',
         ])->assertOk();
 
-        Notification::assertSentTo($adminActif, ProjetTermine::class);
+        Notification::assertNotSentTo($adminInitiateur, ProjetTermine::class);
+        Notification::assertSentTo($autreAdminActif, ProjetTermine::class);
         Notification::assertNotSentTo($adminInactif, ProjetTermine::class);
         Notification::assertNotSentTo($membre, ProjetTermine::class);
     }
@@ -201,24 +204,27 @@ class ProjectManagementApiTest extends TestCase
     {
         Notification::fake();
 
-        $admin = User::factory()->create(['role' => 'admin', 'statut' => 'actif']);
-        $personnel = $this->createPersonnel($admin);
+        $adminInitiateur = User::factory()->create(['role' => 'admin', 'statut' => 'actif']);
+        $autreAdminActif = User::factory()->create(['role' => 'admin', 'statut' => 'actif']);
+        $personnel = $this->createPersonnel($adminInitiateur);
         $projet = $this->createProjet();
         $fonctionChef = Fonction::create(['libelle' => Fonction::CHEF_DE_PROJET]);
         $projet->membres()->attach($personnel->id, ['fonction_id' => $fonctionChef->id]);
         $tache = $this->createTache($projet, $personnel, '2030-05-20');
 
-        Sanctum::actingAs($admin);
+        Sanctum::actingAs($adminInitiateur);
 
         $this->patchJson('/api/taches/'.$tache->id.'/status', ['statut' => 'terminé'])
             ->assertOk();
 
-        Notification::assertSentTo($admin, ProjetTermine::class);
+        Notification::assertNotSentTo($adminInitiateur, ProjetTermine::class);
+        Notification::assertSentTo($autreAdminActif, ProjetTermine::class);
 
         $projet->update(['statut' => 'en cours']);
         $projet->update(['statut' => 'terminé']);
 
-        Notification::assertSentToTimes($admin, ProjetTermine::class, 2);
+        Notification::assertNotSentTo($adminInitiateur, ProjetTermine::class);
+        Notification::assertSentToTimes($autreAdminActif, ProjetTermine::class, 2);
     }
 
     public function test_task_cannot_be_reopened_in_a_cancelled_project(): void
@@ -556,36 +562,69 @@ class ProjectManagementApiTest extends TestCase
             ->assertJsonPath('data.0.personnel.matricule', $personnel->matricule);
     }
 
-    public function test_message_deletions_are_included_in_the_discussion_poll_for_other_members(): void
+    public function test_discussion_reads_only_current_users_message_notifications_for_current_project(): void
     {
         $auteur = User::factory()->create(['statut' => 'actif']);
         $lecteur = User::factory()->create(['statut' => 'actif']);
+        $membreAbsent = User::factory()->create(['statut' => 'actif']);
         $personnelAuteur = $this->createPersonnel($auteur);
         $personnelLecteur = $this->createPersonnel($lecteur);
+        $personnelAbsent = $this->createPersonnel($membreAbsent);
         $projet = $this->createProjet();
         $fonctionMembre = Fonction::create(['libelle' => Fonction::MEMBRE]);
         $projet->membres()->attach($personnelAuteur->id, ['fonction_id' => $fonctionMembre->id]);
         $projet->membres()->attach($personnelLecteur->id, ['fonction_id' => $fonctionMembre->id]);
+        $projet->membres()->attach($personnelAbsent->id, ['fonction_id' => $fonctionMembre->id]);
         $message = Message::create([
             'projet_id' => $projet->id,
             'user_id' => $auteur->id,
             'contenu' => 'À supprimer',
+        ]);
+        $dernierMessageInitial = Message::create([
+            'projet_id' => $projet->id,
+            'user_id' => $auteur->id,
+            'contenu' => 'Message avant ouverture',
         ]);
 
         Sanctum::actingAs($lecteur);
         $this->getJson('/api/projets/'.$projet->id.'/messages')
             ->assertOk()
             ->assertJsonPath('dernier_id_suppression', 0);
+        $this->assertSame(0, $lecteur->unreadNotifications()->count());
 
         Sanctum::actingAs($auteur);
         $this->deleteJson('/api/messages/'.$message->id)->assertOk();
 
+        $nouveauMessage = Message::create([
+            'projet_id' => $projet->id,
+            'user_id' => $auteur->id,
+            'contenu' => 'Nouveau message',
+        ]);
+        $autreProjet = $this->createProjet();
+        $messageAutreProjet = Message::create([
+            'projet_id' => $autreProjet->id,
+            'user_id' => $auteur->id,
+            'contenu' => 'Message dans un autre projet',
+        ]);
+        $lecteur->notify(new MembreRetire($projet));
+        $lecteur->notify(new NouveauMessage($autreProjet, $messageAutreProjet));
+        $this->assertSame(3, $lecteur->unreadNotifications()->count());
+        $this->assertSame(1, $membreAbsent->unreadNotifications()->count());
+
         Sanctum::actingAs($lecteur);
-        $this->getJson('/api/projets/'.$projet->id.'/messages?apres_id='.$message->id.'&apres_suppression_id=0')
+        $this->getJson('/api/projets/'.$projet->id.'/messages?apres_id='.$dernierMessageInitial->id.'&apres_suppression_id=0')
             ->assertOk()
-            ->assertJsonCount(0, 'data')
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $nouveauMessage->id)
             ->assertJsonPath('suppressions.0.message_id', $message->id)
             ->assertJsonPath('dernier_id_suppression', 1);
+        $this->assertSame(2, $lecteur->unreadNotifications()->count());
+        $this->assertSame(1, $lecteur->unreadNotifications()->where('type', MembreRetire::class)->count());
+        $notificationAutreProjet = $lecteur->unreadNotifications()
+            ->where('type', NouveauMessage::class)
+            ->firstOrFail();
+        $this->assertSame($autreProjet->id, $notificationAutreProjet->data['projet_id']);
+        $this->assertSame(1, $membreAbsent->unreadNotifications()->count());
     }
 
     public function test_inactive_accounts_cannot_use_authenticated_api_routes(): void
