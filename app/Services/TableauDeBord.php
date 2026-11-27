@@ -239,7 +239,7 @@ class TableauDeBord
         (clone $base)
             ->where('statut', '!=', 'annulé')
             ->whereNotNull('date_echeance')
-            ->selectRaw("date_echeance, count(*) as planifiees, sum(statut = 'terminé') as realisees")
+            ->selectRaw("date_echeance, count(*) as planifiees, sum(case when statut = 'terminé' then 1 else 0 end) as realisees")
             ->groupBy('date_echeance')
             ->get()
             ->each(function ($ligne) use (&$parMois) {

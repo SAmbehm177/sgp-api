@@ -28,13 +28,13 @@ class PersonnelController extends Controller
                 fn ($query) => $query->whereHas('user', fn ($user) => $user->where('statut', 'actif'))
             )
             ->when($recherche !== '', function ($query) use ($recherche) {
-                $motif = '%'.addcslashes($recherche, '%_\\').'%';
+$motif = '%'.addcslashes(mb_strtolower($recherche), '%_\\').'%';
 
-                $query->where(function ($sous) use ($motif) {
-                    $sous->whereRaw("CONCAT(prenom, ' ', nom) like ?", [$motif])
-                        ->orWhereRaw("CONCAT(nom, ' ', prenom) like ?", [$motif])
-                        ->orWhere('matricule', 'like', $motif);
-                });
+$query->where(function ($sous) use ($motif) {
+    $sous->whereRaw("lower(CONCAT(prenom, ' ', nom)) like ?", [$motif])
+        ->orWhereRaw("lower(CONCAT(nom, ' ', prenom)) like ?", [$motif])
+        ->orWhereRaw('lower(matricule) like ?', [$motif]);
+});
             })
             ->orderBy('nom')
             ->paginate(30)
