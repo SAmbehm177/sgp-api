@@ -96,14 +96,14 @@ class Projet extends Model
             ->join('personnels', 'personnels.id', '=', 'taches.responsable_id')
             ->where('taches.statut', '!=', 'annulé')
 ->selectRaw(
-    "taches.projet_id, personnels.id as personnel_id, personnels.prenom, personnels.nom,
+    "personnels.id as personnel_id, personnels.prenom, personnels.nom,
      count(*) as total,
      sum(case when taches.statut = 'terminé' then 1 else 0 end) as terminees,
      sum(case when taches.statut = 'en cours' then 1 else 0 end) as en_cours,
      sum(case when taches.statut = 'en cours' and taches.date_echeance < ? then 1 else 0 end) as en_retard",
     [$aujourdhui]
 )
-            ->groupBy('personnels.id', 'personnels.prenom', 'personnels.nom')
+->groupBy('personnels.id', 'personnels.prenom', 'personnels.nom')
             ->get();
 
         return [
