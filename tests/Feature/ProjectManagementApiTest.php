@@ -523,6 +523,28 @@ class ProjectManagementApiTest extends TestCase
             ->assertJsonValidationErrors('nom');
     }
 
+    public function test_personnel_directory_can_check_an_exact_matricule(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin', 'statut' => 'actif']);
+        Personnel::create([
+            'nom' => 'Dupont',
+            'prenom' => 'Alice',
+            'matricule' => 'MAT-UNIQUE-001',
+            'poste' => 'Membre',
+        ]);
+
+        Sanctum::actingAs($admin);
+
+        $this->getJson('/api/personnels?matricule=MAT-UNIQUE-001')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.matricule', 'MAT-UNIQUE-001');
+
+        $this->getJson('/api/personnels?matricule=MAT-INEXISTANT')
+            ->assertOk()
+            ->assertJsonCount(0, 'data');
+    }
+
     public function test_new_personnel_access_is_always_created_as_a_member(): void
     {
         $admin = User::factory()->create(['role' => 'admin', 'statut' => 'actif']);

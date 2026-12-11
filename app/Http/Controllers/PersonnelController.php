@@ -16,12 +16,15 @@ class PersonnelController extends Controller
     {
         $data = $request->validate([
             'q' => ['nullable', 'string', 'max:100'],
+            'matricule' => ['nullable', 'string', 'max:50'],
             'sans_acces' => ['nullable', 'boolean'],
             'avec_acces' => ['nullable', 'boolean'],
         ]);
         $recherche = trim($data['q'] ?? '');
+        $matricule = trim($data['matricule'] ?? '');
 
         return Personnel::select('id', 'nom', 'prenom', 'matricule', 'poste', 'user_id')
+            ->when($matricule !== '', fn ($query) => $query->where('matricule', $matricule))
             ->when($request->boolean('sans_acces'), fn ($query) => $query->whereNull('user_id'))
             ->when(
                 $request->boolean('avec_acces'),
