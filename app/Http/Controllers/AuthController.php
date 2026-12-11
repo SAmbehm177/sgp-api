@@ -5,11 +5,16 @@ namespace App\Http\Controllers;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;
 use Laravel\Sanctum\PersonalAccessToken;
 
 class AuthController extends Controller
 {
+    private const LOGIN_MAX_ATTEMPTS = 5;
+
+    private const LOGIN_DECAY_SECONDS = 60;
+
     public function login(Request $request)
     {
         $data = $request->validate([
@@ -17,9 +22,22 @@ class AuthController extends Controller
             'password' => ['required', 'string'],
         ]);
 
+        $key = $this->loginRateLimitKey($request, $data['email']);
+
+        if (RateLimiter::tooManyAttempts($key, self::LOGIN_MAX_ATTEMPTS)) {
+            $retryAfter = RateLimiter::availableIn($key);
+
+            return response()->json([
+                'message' => 'Trop de tentatives. Réessayez dans quelques instants.',
+                'retry_after' => $retryAfter,
+            ], 429)->header('Retry-After', $retryAfter);
+        }
+
         $user = User::where('email', $data['email'])->first();
 
         if (! $user || ! Hash::check($data['password'], $user->password)) {
+            RateLimiter::hit($key, self::LOGIN_DECAY_SECONDS);
+
             return response()->json(['message' => 'Identifiants invalides.'], 401);
         }
 
@@ -27,10 +45,17 @@ class AuthController extends Controller
             return response()->json(['message' => 'Compte désactivé.'], 403);
         }
 
+        RateLimiter::clear($key);
+
         return response()->json([
             'token' => $user->createToken('api')->plainTextToken,
             'user' => $user->load('personnel'),
         ]);
+    }
+
+    private function loginRateLimitKey(Request $request, string $email): string
+    {
+        return 'login:'.strtolower($email).'|'.$request->ip();
     }
 
     public function logout(Request $request)

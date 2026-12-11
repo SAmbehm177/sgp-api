@@ -12,7 +12,7 @@ use App\Http\Controllers\TacheController;
 use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Route;
 
-Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:5,1');
+Route::post('/login', [AuthController::class, 'login']);
 
 Route::middleware(['auth:sanctum', 'can:active'])->group(function () {
     Route::post('/logout', [AuthController::class, 'logout']);
